@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>EcoHerói — Versão 2.0 (Base64 Áudios)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @keyframes floatUp { from { transform: translateY(6px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes glow { 0% { box-shadow: 0 0 6px rgba(34,197,94,0.0); } 50% { box-shadow: 0 0 18px rgba(34,197,94,0.35); } 100% { box-shadow: 0 0 6px rgba(34,197,94,0.0); } }
+        .fade-slide { animation: floatUp 600ms cubic-bezier(.2,.9,.2,1) both; }
+        .btn-glow:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 12px 30px rgba(16,185,129,0.12); }
+        .xp-glow { animation: glow 1.2s ease-in-out; }
+        .coin-pop { transform-origin: center; animation: pop 500ms ease forwards; }
+        @keyframes pop { 0% { transform: scale(1); opacity: 0; } 50% { transform: scale(1.45); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        .eco-tip-card { perspective: 1000px; }
+        .eco-tip-card .card-inner { transition: transform 0.6s; transform-style: preserve-3d; position: relative; }
+        .eco-tip-card.flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back { backface-visibility: hidden; position: absolute; inset: 0; width: 100%; height: 100%; }
+        .card-back { transform: rotateY(180deg); }
+        #confetti-canvas { position: fixed; pointer-events: none; inset: 0; z-index: 60; }
+        .modal-backdrop { background: rgba(2,6,23,0.5); backdrop-filter: blur(2px); }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-green-50 to-white min-h-screen text-gray-800">
+    <canvas id="confetti-canvas"></canvas>
+    <div class="container mx-auto p-6">
+        <header class="mb-6 text-center">
+            <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/f95be4fb-bb1c-4af3-b88c-6e2f61c9cbd8.png"
+                 alt="EcoHerói" class="mx-auto w-40 h-40 object-cover rounded-xl shadow-lg transform hover:scale-105 transition" />
+            <h1 class="text-4xl font-extrabold text-green-800 mt-4">EcoHerói</h1>
+            <p class="text-green-600 mt-1">Salve o planeta enquanto economiza — ganhe XP, moedas e conquistas!</p>
+        </header>
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <section class="bg-white rounded-2xl p-5 shadow-md fade-slide">
+                <div class="flex items-center gap-4">
+                    <div class="w-20 h-20 rounded-full bg-gradient-to-br from-green-200 to-green-400 flex items-center justify-center shadow inner-avatar">
+                        <img id="avatar-img" src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/b5adfd0d-7ed9-4973-8961-c4aa5fd8ec40.png"
+                             alt="Avatar" class="w-16 h-16 rounded-full border-2 border-white" />
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="player-name" class="text-xl font-semibold text-green-800">Jogador Eco</h2>
+                            <span class="text-sm bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full" id="player-level">Lv 1</span>
+                        </div>
+                        <p class="text-sm text-gray-500 mt-1">Missões concluídas: <span id="completed-missions">0</span></p>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-sm text-green-700 font-medium">XP</span>
+                        <span class="text-sm text-green-700 font-medium"><span id="player-xp">0</span>/100</span>
+                    </div>
+                    <div class="w-full bg-green-100 rounded-full h-3 overflow-hidden">
+                        <div id="xp-bar" class="h-3 bg-gradient-to-r from-green-500 to-lime-400 transition-all" style="width:0%"></div>
+                    </div>
+                    <div class="mt-2 flex items-center gap-3">
+                        <div class="flex items-center gap-2">
+                            <img src="https://img.icons8.com/emoji/48/000000/seedling-emoji.png" class="w-6 h-6" alt="coin">
+                            <div>
+                                <div class="text-xs text-gray-500">Moedas Verdes</div>
+                                <div id="coin-count" class="text-lg font-bold text-green-700">0</div>
+                            </div>
+                        </div>
+                        <button id="open-shop" class="ml-auto bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-lg btn-glow transition transform">Loja</button>
+                    </div>
+                </div>
+                <div class="mt-4 flex gap-2">
+                    <button id="save-now" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-lg btn-glow">Salvar Progresso</button>
+                </div>
+            </section>
+            <section class="bg-white rounded-2xl p-5 shadow-md fade-slide lg:col-span-2">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h3 class="text-2xl font-bold text-green-800 flex items-center gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Missão do Dia
+                        </h3>
+                        <p id="daily-mission" class="mt-2 text-green-700 font-medium">...</p>
+                        <p class="mt-1 text-sm text-gray-500">Missão atualizada automaticamente a cada dia.</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm text-gray-500">Data</div>
+                        <div id="today-date" class="text-lg font-semibold text-gray-700"></div>
+                    </div>
+                </div>
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-1 flex flex-col gap-3">
+                        <div class="p-4 rounded-lg bg-gradient-to-br from-green-50 to-white border border-green-100 shadow-inner">
+                            <p class="text-sm text-gray-600">Recompensa</p>
+                            <div class="flex items-center gap-3 mt-2">
+                                <div class="text-lg font-bold text-green-700" id="mission-xp">+10 XP</div>
+                                <div class="text-lg font-bold text-yellow-600" id="mission-coins">+5</div>
+                            </div>
+                        </div>
+                        <button id="start-mission" class="py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg btn-glow transition">Iniciar Missão</button>
+                        <button id="complete-mission" class="py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg btn-glow transition">Completar Missão</button>
+                    </div>
+                    <div class="md:col-span-2 space-y-3">
+                        <h4 class="text-lg font-semibold text-green-800">Dicas Sustentáveis</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="eco-tip-card relative h-44 rounded-lg shadow-md overflow-hidden bg-white cursor-pointer transform transition hover:scale-102"
+                                 onclick="this.classList.toggle('flipped')">
+                                <div class="card-inner p-4 relative h-full">
+                                    <div class="card-front flex flex-col gap-2 justify-center items-start">
+                                        <div class="text-sm text-green-600 font-semibold">Reciclagem Inteligente</div>
+                                        <p class="text-sm text-gray-600">Separe corretamente: orgânico, reciclável, rejeito.</p>
+                                    </div>
+                                    <div class="card-back p-4 bg-green-700 text-white rounded-lg flex items-center justify-center">
+                                        <p class="text-sm">Reciclar 1 tonelada de papel salva ~17 árvores. Doe papel e embalagens limpas.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="eco-tip-card relative h-44 rounded-lg shadow-md overflow-hidden bg-white cursor-pointer transform transition hover:scale-102"
+                                 onclick="this.classList.toggle('flipped')">
+                                <div class="card-inner p-4 relative h-full">
+                                    <div class="card-front flex flex-col gap-2 justify-center items-start">
+                                        <div class="text-sm text-green-600 font-semibold">Economia de Água</div>
+                                        <p class="text-sm text-gray-600">Feche a torneira enquanto escova os dentes.</p>
+                                    </div>
+                                    <div class="card-back p-4 bg-green-700 text-white rounded-lg flex items-center justify-center">
+                                        <p class="text-sm">Uma gota por segundo = ~16.000 L/ano. Conserte vazamentos.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="tip-carousel" class="mt-2 text-sm text-gray-600"></div>
+                    </div>
+                </div>
+                <div class="mt-5 bg-blue-50 rounded-lg p-4">
+                    <div class="flex flex-col md:flex-row md:items-end gap-4">
+                        <div class="flex-1">
+                            <label class="text-sm font-medium text-blue-700">Lâmpadas LED instaladas</label>
+                            <input id="led-bulbs" type="number" min="0" value="0" class="mt-1 p-2 rounded border w-full" />
+                        </div>
+                        <div class="w-44">
+                            <label class="text-sm font-medium text-blue-700">Horas/dia</label>
+                            <input id="hours-usage" type="number" min="0" max="24" value="5" class="mt-1 p-2 rounded border w-full" />
+                        </div>
+                        <div>
+                            <button id="calculate-energy" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg btn-glow">Calcular</button>
+                        </div>
+                        <div id="calc-energy-result" class="ml-auto text-sm text-blue-800 font-medium"></div>
+                    </div>
+                </div>
+            </section>
+            <aside class="space-y-6">
+                <div class="bg-white rounded-2xl p-4 shadow-md fade-slide">
+                    <h4 class="font-semibold text-green-800">Próximos Desafios</h4>
+                    <ul class="mt-3 space-y-3 text-sm text-gray-600">
+                        <li class="flex items-start gap-3">
+                            <div class="text-purple-600 font-bold bg-purple-100 rounded-full w-8 h-8 flex items-center justify-center">1</div>
+                            <div>
+                                <div class="font-medium text-green-800">Sacolinha Reutilizável</div>
+                                <div>Use sacolas reutilizáveis por 7 dias — <span class="text-sm text-gray-500">+15 XP</span></div>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <div class="text-purple-600 font-bold bg-purple-100 rounded-full w-8 h-8 flex items-center justify-center">2</div>
+                            <div>
+                                <div class="font-medium text-green-800">Desperdício Zero</div>
+                                <div>Planeje refeições e evite sobras — <span class="text-sm text-gray-500">+20 XP</span></div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-md fade-slide">
+                    <h4 class="font-semibold text-green-800">Conquistas</h4>
+                    <div id="achievements-list" class="mt-3 grid grid-cols-1 gap-2 text-sm text-gray-600"></div>
+                </div>
+                <div id="shop-panel" class="bg-white rounded-2xl p-4 shadow-md fade-slide hidden">
+                    <h4 class="font-semibold text-green-800">Loja</h4>
+                    <p class="text-sm text-gray-500 mt-1">Use moedas verdes para customizar avatar.</p>
+                    <div class="mt-3 space-y-2">
+                        <button class="w-full bg-yellow-100 text-yellow-800 py-2 rounded-lg" data-cost="10" data-item="Avatar Novo">Avatar Novo — 10 moedas</button>
+                        <button class="w-full bg-yellow-100 text-yellow-800 py-2 rounded-lg" data-cost="25" data-item="Trail de Confete">Trail de Confete — 25 moedas</button>
+                    </div>
+                </div>
+            </aside>
+        </main>
+        <footer class="mt-6 text-center text-sm text-gray-500">
+            Desenvolvido com ♥ — EcoHerói v2.0
+        </footer>
+    </div>
+    <div id="modal-root" class="fixed inset-0 hidden items-center justify-center z-50">
+        <div class="modal-backdrop absolute inset-0"></div>
+        <div class="relative bg-white rounded-xl p-6 shadow-lg w-11/12 max-w-lg z-50">
+            <div id="modal-content"></div>
+            <div class="mt-4 text-right">
+                <button id="modal-close" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Embedded base64 audio files -->
+    <audio id="success-audio" src="data:audio/wav;base64,UklGRjQPAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQ0PAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC" ></audio>
+    <audio id="levelup-audio" src="data:audio/wav;base64,UklGRt4PAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YbQPAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" ></audio>
+
+    <script>
+        const successAudio = document.getElementById('success-audio');
+        const levelupAudio = document.getElementById('levelup-audio');
+        function playSuccess() { try { successAudio.currentTime = 0; successAudio.play(); } catch(e){} }
+        function playLevelUp() { try { levelupAudio.currentTime = 0; levelupAudio.play(); } catch(e){} }
+
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiInstance = confetti.create(confettiCanvas, { resize: true, useWorker: true });
+        function burstConfetti() { confettiInstance({ particleCount: 80, spread: 60, origin: { y: 0.35 } }); confettiInstance({ particleCount: 50, spread: 120, origin: { y: 0.6 } }); }
+
+        const STORAGE_KEY = 'ecoheroi_v2_player';
+        const defaultPlayer = { name: 'Jogador Eco', level: 1, xp: 0, coins: 0, completedMissions: 0, achievements: [], confettiTrail: false, avatar: null };
+        let player = loadPlayer();
+
+        function loadPlayer() { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return Object.assign({}, defaultPlayer, JSON.parse(raw)); } catch(e) {} return Object.assign({}, defaultPlayer); }
+        function savePlayer() { localStorage.setItem(STORAGE_KEY, JSON.stringify(player)); flashSaved(); }
+
+        function flashSaved() { const btn = document.getElementById('save-now'); btn.textContent = 'Salvo ✔'; setTimeout(()=>btn.textContent = 'Salvar Progresso', 1200); }
+
+        const elName = document.getElementById('player-name');
+        const elLevel = document.getElementById('player-level');
+        const elXp = document.getElementById('player-xp');
+        const elXpBar = document.getElementById('xp-bar');
+        const elCoins = document.getElementById('coin-count');
+        const elCompleted = document.getElementById('completed-missions');
+        const elAchievements = document.getElementById('achievements-list');
+        const elMissionText = document.getElementById('daily-mission');
+        const elTodayDate = document.getElementById('today-date');
+        const elMissionXp = document.getElementById('mission-xp');
+        const elMissionCoins = document.getElementById('mission-coins');
+        const modalRoot = document.getElementById('modal-root');
+        const modalContent = document.getElementById('modal-content');
+        const shopPanel = document.getElementById('shop-panel');
+
+        const tips = ["Troque lâmpadas por LED - economia e vida útil maior.","Feche a torneira ao escovar os dentes.","Use sacolas retornáveis em vez de plásticas.","Planeje refeições para evitar desperdício.","Desligue aparelhos da tomada para evitar consumo em standby.","Doe itens que você não usa mais em bom estado.","Prefira transporte ativo (bicicleta/andar) em curtas distâncias.","Composte restos orgânicos se possível.","Prefira produtos com menos embalagem.","Use luz natural sempre que possível."];
+
+        const dailyMissions = [
+            { text: "Trocar todas as lâmpadas da sua casa por modelos LED.", xp: 10, coins: 5 },
+            { text: "Desligar aparelhos da tomada antes de dormir.", xp: 8, coins: 4 },
+            { text: "Tomar banhos de no máximo 5 minutos por 3 dias.", xp: 15, coins: 8 },
+            { text: "Planejar as refeições da semana para evitar desperdício.", xp: 12, coins: 6 },
+            { text: "Usar transporte público ou bicicleta em vez de carro por um dia.", xp: 18, coins: 9 },
+            { text: "Reutilizar embalagens por uma semana.", xp: 10, coins: 5 },
+            { text: "Separar resíduos em casa corretamente por 3 dias.", xp: 14, coins: 7 }
+        ];
+
+        function getTodayIndex(length) { const d = new Date(); const seed = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; let hash = 0; for (let i=0;i<seed.length;i++) hash = ((hash<<5)-hash) + seed.charCodeAt(i); hash = Math.abs(hash); return hash % length; }
+
+        function setDailyMissionToDOM() { const idx = getTodayIndex(dailyMissions.length); const m = dailyMissions[idx]; elMissionText.textContent = m.text; elMissionXp.textContent = `+${m.xp} XP`; elMissionCoins.textContent = `+${m.coins}`; document.getElementById('today-date').textContent = (new Date()).toLocaleDateString(); }
+
+        function updateUI() { elName.textContent = player.name; elLevel.textContent = `Lv ${player.level}`; elXp.textContent = player.xp; elXpBar.style.width = `${player.xp % 100}%`; elCoins.textContent = player.coins; elCompleted.textContent = player.completedMissions; renderAchievements(); }
+
+        const achievementsCatalog = [
+            { id: 'first_mission', title: 'Primeira Missão', desc: 'Complete sua primeira missão', condition: p=>p.completedMissions >= 1 },
+            { id: 'energy_saver', title: 'Economista de Energia', desc: 'Economize 1000 kWh (simulado)', condition: 
